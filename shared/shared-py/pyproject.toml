@@ -1,0 +1,33 @@
+[project]
+name = "shared-py"
+version = "0.1.0"
+description = "Cross-cutting technical infrastructure shared across AI-Appointment services (no domain logic)."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115.0",
+  "pydantic>=2.9.0",
+  "pydantic-settings>=2.6.0",
+  "structlog>=24.4.0",
+  "httpx>=0.27.0",
+  "pyjwt[crypto]>=2.9.0",
+  "aiokafka>=0.11.0",
+  "opentelemetry-sdk>=1.27.0",
+  "opentelemetry-instrumentation-fastapi>=0.48b0",
+  "opentelemetry-exporter-otlp-proto-grpc>=1.27.0",
+  "prometheus-fastapi-instrumentator>=7.0.0",
+]
+
+[project.optional-dependencies]
+openai = ["openai>=1.54.0"]
+gemini = ["google-genai>=0.3.0"]
+azure = ["openai>=1.54.0"]
+sentence-transformers = ["sentence-transformers>=3.2.0"]
+huggingface = ["huggingface-hub>=0.26.0"]
+testing = ["testcontainers[postgres]>=4.8.0", "pytest-asyncio>=0.24.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/shared_py"]

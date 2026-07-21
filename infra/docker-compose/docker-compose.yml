@@ -1,0 +1,342 @@
+name: ai-appointment
+
+x-service-defaults: &service-defaults
+  networks:
+    - healthcare-net
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    redpanda:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "curl", "-f", "http://localhost:8000/healthz"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 20s
+
+x-service-env-defaults: &service-env-defaults
+  ENVIRONMENT: local
+  LOG_LEVEL: INFO
+  REDIS_URL: redis://redis:6379/0
+  KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  AUTH_JWKS_URL: http://auth-service:8000/.well-known/jwks.json
+  LLM_PROVIDER: ollama
+  LLM_MODEL: "llama3.2:3b"
+  OLLAMA_BASE_URL: http://ollama:11434
+  EMBEDDING_PROVIDER: ollama
+  EMBEDDING_MODEL: nomic-embed-text
+  CORS_ALLOW_ORIGINS: '["http://localhost:${FRONTEND_HOST_PORT:-13000}"]'
+
+services:
+  # ---------------------------------------------------------------- infra --
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "${POSTGRES_HOST_PORT:-15432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../scripts/init-postgres.sh:/docker-entrypoint-initdb.d/init-postgres.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - healthcare-net
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_HOST_PORT:-16379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - healthcare-net
+
+  redpanda:
+    image: redpandadata/redpanda:v24.2.7
+    command:
+      - redpanda
+      - start
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --overprovisioned
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - PLAINTEXT://redpanda:9092
+      - --pandaproxy-addr
+      - 0.0.0.0:8082
+      - --advertise-pandaproxy-addr
+      - redpanda:8082
+      - --schema-registry-addr
+      - 0.0.0.0:8081
+    ports:
+      - "${REDPANDA_KAFKA_HOST_PORT:-19092}:9092"
+      - "${REDPANDA_SCHEMA_REGISTRY_HOST_PORT:-18081}:8081"
+      - "${REDPANDA_PANDAPROXY_HOST_PORT:-18082}:8082"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+      - ../scripts/create-kafka-topics.sh:/scripts/create-kafka-topics.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - healthcare-net
+
+  redpanda-console:
+    image: redpandadata/console:v2.7.2
+    profiles: ["kafka-ui"]
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "${REDPANDA_CONSOLE_HOST_PORT:-8090}:8080"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    networks:
+      - healthcare-net
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-data:/root/.ollama
+    ports:
+      - "${OLLAMA_HOST_PORT:-11435}:11434"
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - healthcare-net
+
+  traefik:
+    image: traefik:v3.1
+    command:
+      - --configFile=/etc/traefik/traefik.yml
+    ports:
+      - "${TRAEFIK_HTTP_HOST_PORT:-8880}:80"
+      - "${TRAEFIK_DASHBOARD_HOST_PORT:-18080}:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ../traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ../traefik/dynamic:/etc/traefik/dynamic:ro
+    networks:
+      - healthcare-net
+
+  # ------------------------------------------------------------ services --
+  auth-service:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/auth-service/Dockerfile
+    environment:
+      <<: *service-env-defaults
+      SERVICE_NAME: auth-service
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/auth_db
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.auth-service.rule=PathPrefix(`/api/auth`)
+      - traefik.http.routers.auth-service.middlewares=strip-api-prefix@file,cors-frontend@file
+      - traefik.http.services.auth-service.loadbalancer.server.port=8000
+
+  doctor-service:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/doctor-service/Dockerfile
+    environment:
+      <<: *service-env-defaults
+      SERVICE_NAME: doctor-service
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/doctor_db
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.doctor-service.rule=PathPrefix(`/api/doctor`)
+      - traefik.http.routers.doctor-service.middlewares=strip-api-prefix@file,cors-frontend@file
+      - traefik.http.services.doctor-service.loadbalancer.server.port=8000
+
+  lab-service:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/lab-service/Dockerfile
+    environment:
+      <<: *service-env-defaults
+      SERVICE_NAME: lab-service
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/lab_db
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.lab-service.rule=PathPrefix(`/api/lab`)
+      - traefik.http.routers.lab-service.middlewares=strip-api-prefix@file,cors-frontend@file
+      - traefik.http.services.lab-service.loadbalancer.server.port=8000
+
+  appointment-service:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/appointment-service/Dockerfile
+    environment:
+      <<: *service-env-defaults
+      SERVICE_NAME: appointment-service
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/appointment_db
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.appointment-service.rule=PathPrefix(`/api/appointment`)
+      - traefik.http.routers.appointment-service.middlewares=strip-api-prefix@file,cors-frontend@file
+      - traefik.http.services.appointment-service.loadbalancer.server.port=8000
+
+  payment-service:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/payment-service/Dockerfile
+    environment:
+      <<: *service-env-defaults
+      SERVICE_NAME: payment-service
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/payment_db
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.payment-service.rule=PathPrefix(`/api/payment`)
+      - traefik.http.routers.payment-service.middlewares=strip-api-prefix@file,cors-frontend@file
+      - traefik.http.services.payment-service.loadbalancer.server.port=8000
+
+  notification-service:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/notification-service/Dockerfile
+    environment:
+      <<: *service-env-defaults
+      SERVICE_NAME: notification-service
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/notification_db
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.notification-service.rule=PathPrefix(`/api/notification`)
+      - traefik.http.routers.notification-service.middlewares=strip-api-prefix@file,cors-frontend@file
+      - traefik.http.services.notification-service.loadbalancer.server.port=8000
+
+  ai-conversation-service:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/ai-conversation-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      <<: *service-env-defaults
+      SERVICE_NAME: ai-conversation-service
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/ai_conversation_db
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.ai-conversation-service.rule=PathPrefix(`/api/ai-conversation`)
+      - traefik.http.routers.ai-conversation-service.middlewares=strip-api-prefix@file,cors-frontend@file
+      - traefik.http.services.ai-conversation-service.loadbalancer.server.port=8000
+
+  recommendation-service:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/recommendation-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      <<: *service-env-defaults
+      SERVICE_NAME: recommendation-service
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/recommendation_db
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.recommendation-service.rule=PathPrefix(`/api/recommendation`)
+      - traefik.http.routers.recommendation-service.middlewares=strip-api-prefix@file,cors-frontend@file
+      - traefik.http.services.recommendation-service.loadbalancer.server.port=8000
+
+  admin-portal-service:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/admin-portal-service/Dockerfile
+    environment:
+      <<: *service-env-defaults
+      SERVICE_NAME: admin-portal-service
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/admin_db
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.admin-portal-service.rule=PathPrefix(`/api/admin`)
+      - traefik.http.routers.admin-portal-service.middlewares=strip-api-prefix@file,cors-frontend@file
+      - traefik.http.services.admin-portal-service.loadbalancer.server.port=8000
+
+  analytics-service:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/analytics-service/Dockerfile
+    environment:
+      <<: *service-env-defaults
+      SERVICE_NAME: analytics-service
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/analytics_db
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.analytics-service.rule=PathPrefix(`/api/analytics`)
+      - traefik.http.routers.analytics-service.middlewares=strip-api-prefix@file,cors-frontend@file
+      - traefik.http.services.analytics-service.loadbalancer.server.port=8000
+
+  # ------------------------------------------------------------- frontend --
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: "http://localhost:${TRAEFIK_HTTP_HOST_PORT:-8880}/api"
+      NODE_ENV: development
+    ports:
+      - "${FRONTEND_HOST_PORT:-13000}:3000"
+    networks:
+      - healthcare-net
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.frontend.rule=PathPrefix(`/`)
+      - traefik.http.routers.frontend.priority=1
+      - traefik.http.services.frontend.loadbalancer.server.port=3000
+
+networks:
+  healthcare-net:
+    name: healthcare-net
+
+volumes:
+  postgres-data:
+  redpanda-data:
+  ollama-data:

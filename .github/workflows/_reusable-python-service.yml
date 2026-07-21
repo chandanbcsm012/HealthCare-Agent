@@ -1,0 +1,116 @@
+name: Reusable — Python service CI
+
+on:
+  workflow_call:
+    inputs:
+      service-name:
+        description: "Package/service name, e.g. doctor-service"
+        required: true
+        type: string
+      service-path:
+        description: "Path to the service directory, e.g. services/doctor-service"
+        required: true
+        type: string
+      python-version:
+        required: false
+        type: string
+        default: "3.12"
+      push-image:
+        description: "Push the built image to GHCR (only meaningful on main)"
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+      - name: uv sync
+        run: uv sync --package ${{ inputs.service-name }}
+      - name: ruff check
+        run: uv run ruff check ${{ inputs.service-path }}
+      - name: ruff format --check
+        run: uv run ruff format --check ${{ inputs.service-path }}
+      - name: mypy
+        run: uv run mypy ${{ inputs.service-path }}
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+      - name: uv sync
+        run: uv sync --package ${{ inputs.service-name }}
+      - name: pytest
+        run: uv run pytest ${{ inputs.service-path }}/tests --cov=${{ inputs.service-path }}/src --cov-report=term-missing
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ inputs.service-name }}
+          path: .coverage
+          if-no-files-found: ignore
+
+  build-image:
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ inputs.service-path }}/Dockerfile
+          tags: ${{ inputs.service-name }}:${{ github.sha }}
+          push: false
+          load: true
+          cache-from: type=gha,scope=${{ inputs.service-name }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.service-name }}
+      - name: Smoke test /healthz
+        run: |
+          docker run -d --name smoke-${{ inputs.service-name }} -p 8000:8000 \
+            -e SERVICE_NAME=${{ inputs.service-name }} \
+            ${{ inputs.service-name }}:${{ github.sha }}
+          for i in $(seq 1 15); do
+            if curl -sf http://localhost:8000/healthz; then echo "healthy"; exit 0; fi
+            sleep 2
+          done
+          echo "Service never became healthy" >&2
+          docker logs smoke-${{ inputs.service-name }}
+          exit 1
+      - name: Stop smoke container
+        if: always()
+        run: docker rm -f smoke-${{ inputs.service-name }} || true
+
+  push-image:
+    runs-on: ubuntu-latest
+    needs: [build-image]
+    if: inputs.push-image && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ inputs.service-path }}/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ inputs.service-name }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/${{ inputs.service-name }}:latest
+          cache-from: type=gha,scope=${{ inputs.service-name }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.service-name }}

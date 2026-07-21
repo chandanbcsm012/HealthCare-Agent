@@ -1,0 +1,25 @@
+name: notification-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/notification-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/notification-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+  pull_request:
+    paths:
+      - "services/notification-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/notification-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_reusable-python-service.yml
+    with:
+      service-name: notification-service
+      service-path: services/notification-service
+      push-image: true
+    secrets: inherit

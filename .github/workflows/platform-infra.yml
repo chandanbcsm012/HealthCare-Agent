@@ -1,0 +1,99 @@
+name: platform-infra
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "shared/**"
+      - "infra/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "package.json"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - "shared/**"
+      - "infra/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "package.json"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/**"
+
+jobs:
+  shared-py:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+      - name: uv lock --check (no drift)
+        run: uv lock --check
+      - name: uv sync
+        run: uv sync --package shared-py
+      - name: ruff check
+        run: uv run ruff check shared/shared-py
+      - name: ruff format --check
+        run: uv run ruff format --check shared/shared-py
+      - name: mypy
+        run: uv run mypy shared/shared-py
+      - name: pytest
+        run: uv run pytest shared/shared-py/tests
+
+  shared-ts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @healthcare/shared-ts lint
+      - run: pnpm --filter @healthcare/shared-ts typecheck
+      - run: pnpm --filter @healthcare/shared-ts test
+
+  compose-and-kustomize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose (core)
+        run: docker compose -f infra/docker-compose/docker-compose.yml config --quiet
+      - name: Validate docker-compose (core + observability)
+        run: |
+          docker compose \
+            -f infra/docker-compose/docker-compose.yml \
+            -f infra/docker-compose/docker-compose.observability.yml \
+            --profile observability --profile kafka-ui config --quiet
+      - name: Validate Kustomize overlays render
+        run: |
+          for overlay in dev staging prod; do
+            echo "== ${overlay} =="
+            kubectl kustomize "infra/k8s/overlays/${overlay}" > /dev/null
+          done
+
+  lint-infra-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: yamllint
+        uses: ibiqlik/action-yamllint@v3
+        with:
+          config_file: .yamllint.yml
+          file_or_dir: infra
+      - name: hadolint (any committed Dockerfiles)
+        continue-on-error: true # informational only until every service has a Dockerfile
+        run: |
+          shopt -s nullglob
+          dockerfiles=(services/*/Dockerfile frontend/Dockerfile)
+          if [ ${#dockerfiles[@]} -eq 0 ]; then
+            echo "No Dockerfiles yet — skipping."
+            exit 0
+          fi
+          for f in "${dockerfiles[@]}"; do
+            echo "== ${f} =="
+            docker run --rm -i hadolint/hadolint < "${f}"
+          done

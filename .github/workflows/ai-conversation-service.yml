@@ -1,0 +1,25 @@
+name: ai-conversation-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/ai-conversation-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/ai-conversation-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+  pull_request:
+    paths:
+      - "services/ai-conversation-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/ai-conversation-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_reusable-python-service.yml
+    with:
+      service-name: ai-conversation-service
+      service-path: services/ai-conversation-service
+      push-image: true
+    secrets: inherit

@@ -1,0 +1,90 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: healthcare
+
+components:
+  - ../../components/fastapi-service
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: healthcare-platform
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false
+
+images:
+  - name: fastapi-service
+    newName: ghcr.io/healthcare-platform/analytics-service
+    newTag: latest
+
+configMapGenerator:
+  - name: analytics-service-config
+    literals:
+      - SERVICE_NAME=analytics-service
+      - ENVIRONMENT=prod
+      - LOG_LEVEL=INFO
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/analytics_db
+      - REDIS_URL=redis://redis:6379/0
+      - KAFKA_BOOTSTRAP_SERVERS=redpanda:9092
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - AUTH_JWKS_URL=http://auth-service:8000/.well-known/jwks.json
+
+patches:
+  - target:
+      kind: Deployment
+      name: fastapi-service
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: analytics-service
+      - op: replace
+        path: /metadata/labels/app
+        value: analytics-service
+      - op: replace
+        path: /spec/selector/matchLabels/app
+        value: analytics-service
+      - op: replace
+        path: /spec/template/metadata/labels/app
+        value: analytics-service
+      - op: replace
+        path: /spec/template/spec/containers/0/name
+        value: analytics-service
+      - op: replace
+        path: /spec/template/spec/containers/0/envFrom/0/configMapRef/name
+        value: analytics-service-config
+      - op: replace
+        path: /spec/template/spec/containers/0/envFrom/1/secretRef/name
+        value: analytics-service-secrets
+
+  - target:
+      kind: Service
+      name: fastapi-service
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: analytics-service
+      - op: replace
+        path: /spec/selector/app
+        value: analytics-service
+
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: fastapi-service
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: analytics-service
+      - op: replace
+        path: /spec/scaleTargetRef/name
+        value: analytics-service
+
+  - target:
+      kind: PodDisruptionBudget
+      name: fastapi-service
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: analytics-service
+      - op: replace
+        path: /spec/selector/matchLabels/app
+        value: analytics-service

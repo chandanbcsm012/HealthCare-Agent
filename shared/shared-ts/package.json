@@ -1,0 +1,31 @@
+{
+  "name": "@healthcare/shared-ts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-cutting frontend infrastructure shared across AI-Appointment apps (no page components, no business logic).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./api-client": "./src/api-client/index.ts",
+    "./types": "./src/types/index.ts",
+    "./design-tokens": "./src/design-tokens/index.ts",
+    "./tailwind-preset": "./src/design-tokens/tailwind-preset.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.15.0",
+    "eslint": "^9.15.0",
+    "tailwindcss": "^3.4.14",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.15.0",
+    "vitest": "^2.1.5"
+  }
+}

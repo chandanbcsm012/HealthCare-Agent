@@ -1,0 +1,25 @@
+name: analytics-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/analytics-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/analytics-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+  pull_request:
+    paths:
+      - "services/analytics-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/analytics-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_reusable-python-service.yml
+    with:
+      service-name: analytics-service
+      service-path: services/analytics-service
+      push-image: true
+    secrets: inherit

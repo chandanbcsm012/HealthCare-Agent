@@ -1,0 +1,25 @@
+name: appointment-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/appointment-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/appointment-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+  pull_request:
+    paths:
+      - "services/appointment-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/appointment-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_reusable-python-service.yml
+    with:
+      service-name: appointment-service
+      service-path: services/appointment-service
+      push-image: true
+    secrets: inherit

@@ -1,0 +1,20 @@
+name: frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "shared/shared-ts/**"
+      - ".github/workflows/frontend.yml"
+      - ".github/workflows/_reusable-frontend.yml"
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "shared/shared-ts/**"
+      - ".github/workflows/frontend.yml"
+      - ".github/workflows/_reusable-frontend.yml"
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_reusable-frontend.yml

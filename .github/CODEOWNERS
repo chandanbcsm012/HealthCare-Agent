@@ -1,0 +1,24 @@
+# Path-ownership enforcement for the "no shared business logic, each service independently
+# owned" model — see CONTRIBUTING.md and docs/milestones/parallel-agent-plan.md.
+#
+# Replace these placeholder team handles with real GitHub usernames/teams once assigned.
+
+/shared/                       @platform-team
+/infra/                        @platform-team
+/.github/                      @platform-team
+/docs/architecture/            @platform-team
+/docs/milestones/              @platform-team
+
+/services/auth-service/            @auth-team
+/services/doctor-service/          @doctor-team
+/services/lab-service/             @lab-team
+/services/appointment-service/     @appointment-team
+/services/ai-conversation-service/ @ai-team
+/services/notification-service/    @notification-team
+/services/payment-service/         @payment-team
+/services/recommendation-service/  @recommendation-team
+/services/admin-portal-service/    @admin-portal-team
+/services/analytics-service/       @analytics-team
+
+/frontend/                     @frontend-team
+/docs/services/frontend/       @frontend-team

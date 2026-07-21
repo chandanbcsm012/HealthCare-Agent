@@ -1,0 +1,37 @@
+# Reusable Traefik middlewares. Services opt in via Docker labels, e.g.:
+#   traefik.http.routers.doctor-service.middlewares=strip-api-prefix@file,default-ratelimit@file
+http:
+  middlewares:
+    strip-api-prefix:
+      stripPrefixRegex:
+        regex:
+          - "^/api/[a-z-]+"
+
+    default-ratelimit:
+      rateLimit:
+        average: 100
+        burst: 50
+
+    default-retry:
+      retry:
+        attempts: 2
+        initialInterval: 100ms
+
+    cors-frontend:
+      headers:
+        accessControlAllowOriginList:
+          - "http://localhost:13000"
+        accessControlAllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+        accessControlAllowHeaders:
+          - "Authorization"
+          - "Content-Type"
+          - "X-Request-Id"
+          - "Idempotency-Key"
+        accessControlAllowCredentials: true
+        accessControlMaxAge: 86400

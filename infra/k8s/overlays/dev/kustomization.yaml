@@ -1,0 +1,60 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: healthcare-dev
+
+resources:
+  - ../../base/auth-service
+  - ../../base/doctor-service
+  - ../../base/lab-service
+  - ../../base/appointment-service
+  - ../../base/ai-conversation-service
+  - ../../base/notification-service
+  - ../../base/payment-service
+  - ../../base/recommendation-service
+  - ../../base/admin-portal-service
+  - ../../base/analytics-service
+
+# Dev is cost-optimized: one replica per service, no HPA headroom needed for a low-traffic
+# environment. Patches target every Deployment by label selector rather than by name, so this
+# overlay doesn't need per-service boilerplate.
+patches:
+  - target:
+      kind: Deployment
+      labelSelector: "app.kubernetes.io/part-of=healthcare-platform"
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target:
+      kind: HorizontalPodAutoscaler
+      labelSelector: "app.kubernetes.io/part-of=healthcare-platform"
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 3
+
+images:
+  - name: ghcr.io/healthcare-platform/auth-service
+    newTag: dev
+  - name: ghcr.io/healthcare-platform/doctor-service
+    newTag: dev
+  - name: ghcr.io/healthcare-platform/lab-service
+    newTag: dev
+  - name: ghcr.io/healthcare-platform/appointment-service
+    newTag: dev
+  - name: ghcr.io/healthcare-platform/ai-conversation-service
+    newTag: dev
+  - name: ghcr.io/healthcare-platform/notification-service
+    newTag: dev
+  - name: ghcr.io/healthcare-platform/payment-service
+    newTag: dev
+  - name: ghcr.io/healthcare-platform/recommendation-service
+    newTag: dev
+  - name: ghcr.io/healthcare-platform/admin-portal-service
+    newTag: dev
+  - name: ghcr.io/healthcare-platform/analytics-service
+    newTag: dev

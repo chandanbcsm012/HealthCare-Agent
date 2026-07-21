@@ -1,0 +1,78 @@
+name: ai-appointment
+
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.111.0
+    profiles: ["observability"]
+    command: ["--config=/etc/otel-collector-config.yml"]
+    volumes:
+      - ../observability/otel-collector/otel-collector-config.yml:/etc/otel-collector-config.yml:ro
+    ports:
+      - "${OTEL_GRPC_HOST_PORT:-14317}:4317" # OTLP gRPC
+      - "${OTEL_HTTP_HOST_PORT:-14318}:4318" # OTLP HTTP
+      - "${OTEL_PROMETHEUS_HOST_PORT:-18889}:8889" # Prometheus exporter scrape endpoint
+    networks:
+      - healthcare-net
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["observability"]
+    volumes:
+      - ../observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_HOST_PORT:-19090}:9090"
+    networks:
+      - healthcare-net
+
+  grafana:
+    image: grafana/grafana:11.2.2
+    profiles: ["observability"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_HOST_PORT:-13001}:3000"
+    depends_on:
+      - prometheus
+      - loki
+      - jaeger
+    networks:
+      - healthcare-net
+
+  loki:
+    image: grafana/loki:3.2.1
+    profiles: ["observability"]
+    command: ["-config.file=/etc/loki/loki-config.yml"]
+    volumes:
+      - ../observability/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    ports:
+      - "${LOKI_HOST_PORT:-13100}:3100"
+    networks:
+      - healthcare-net
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    profiles: ["observability"]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "${JAEGER_UI_HOST_PORT:-16686}:16686" # UI
+      - "${JAEGER_OTLP_HOST_PORT:-14319}:4317" # OTLP gRPC (offset from the collector's own 4317 to avoid a port clash)
+    networks:
+      - healthcare-net
+
+networks:
+  healthcare-net:
+    name: healthcare-net
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  loki-data:

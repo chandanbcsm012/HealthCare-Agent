@@ -1,0 +1,25 @@
+name: auth-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/auth-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/auth-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+  pull_request:
+    paths:
+      - "services/auth-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/auth-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_reusable-python-service.yml
+    with:
+      service-name: auth-service
+      service-path: services/auth-service
+      push-image: true
+    secrets: inherit

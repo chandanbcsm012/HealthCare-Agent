@@ -1,0 +1,25 @@
+name: lab-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/lab-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/lab-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+  pull_request:
+    paths:
+      - "services/lab-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/lab-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_reusable-python-service.yml
+    with:
+      service-name: lab-service
+      service-path: services/lab-service
+      push-image: true
+    secrets: inherit

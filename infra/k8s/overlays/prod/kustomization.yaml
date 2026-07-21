@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: healthcare
+
+resources:
+  - ../../base/auth-service
+  - ../../base/doctor-service
+  - ../../base/lab-service
+  - ../../base/appointment-service
+  - ../../base/ai-conversation-service
+  - ../../base/notification-service
+  - ../../base/payment-service
+  - ../../base/recommendation-service
+  - ../../base/admin-portal-service
+  - ../../base/analytics-service
+
+# Prod uses each service base's defaults as-is: 2 baseline replicas, HPA 2-10 on CPU/memory,
+# PodDisruptionBudget minAvailable 1 (see infra/k8s/components/fastapi-service). Nothing here
+# overrides replica counts — production capacity is tuned per-service from real load data
+# (Milestone 5), not hardcoded in this overlay.
+#
+# CI pins the exact deployed version at release time (never `latest` in production):
+#   kustomize edit set image ghcr.io/healthcare-platform/<service>=ghcr.io/healthcare-platform/<service>:<git-sha>
+# run from this directory as part of the release pipeline, immediately before `kubectl apply -k .`.

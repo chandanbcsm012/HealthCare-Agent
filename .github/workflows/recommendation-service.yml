@@ -1,0 +1,25 @@
+name: recommendation-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/recommendation-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/recommendation-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+  pull_request:
+    paths:
+      - "services/recommendation-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/recommendation-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_reusable-python-service.yml
+    with:
+      service-name: recommendation-service
+      service-path: services/recommendation-service
+      push-image: true
+    secrets: inherit

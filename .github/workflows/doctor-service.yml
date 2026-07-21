@@ -1,0 +1,25 @@
+name: doctor-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/doctor-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/doctor-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+  pull_request:
+    paths:
+      - "services/doctor-service/**"
+      - "shared/shared-py/**"
+      - ".github/workflows/doctor-service.yml"
+      - ".github/workflows/_reusable-python-service.yml"
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_reusable-python-service.yml
+    with:
+      service-name: doctor-service
+      service-path: services/doctor-service
+      push-image: true
+    secrets: inherit
