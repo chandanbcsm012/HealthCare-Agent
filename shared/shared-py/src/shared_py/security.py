@@ -5,8 +5,6 @@ Auth Service (services/auth-service). This module only lets other services verif
 against Auth Service's published JWKS and extract generic claims + do RBAC role checks.
 """
 
-from __future__ import annotations
-
 import time
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any

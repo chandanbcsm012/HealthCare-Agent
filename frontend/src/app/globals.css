@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Semantic color tokens consumed by @healthcare/shared-ts's Tailwind preset
+ * (shared/shared-ts/src/design-tokens/tokens.ts -> semanticColorVars). The preset only maps
+ * `bg-background`, `text-foreground`, etc. to `var(--color-*)` — the actual values live here so
+ * light/dark is a pure `data-theme` attribute switch, never a duplicated Tailwind config.
+ *
+ * Palette: a quiet, high-contrast neutral scale (Linear/Vercel/Stripe-leaning) with a single
+ * indigo accent, chosen to read as a premium SaaS product rather than a marketplace.
+ */
+:root {
+  color-scheme: light;
+
+  --color-background: #ffffff;
+  --color-surface: #f7f7f8;
+  --color-surface-raised: #ffffff;
+  --color-border: #e4e4e7;
+  --color-foreground: #0c0a09;
+  --color-foreground-muted: #6b7280;
+  --color-primary: #4f46e5;
+  --color-primary-foreground: #ffffff;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
+  --color-info: #1d4ed8;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-background: #0a0a0c;
+  --color-surface: #131316;
+  --color-surface-raised: #1b1b1f;
+  --color-border: #2a2a2f;
+  --color-foreground: #f4f4f5;
+  --color-foreground-muted: #a1a1aa;
+  --color-primary: #818cf8;
+  --color-primary-foreground: #0a0a0c;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+  --color-info: #60a5fa;
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* Visible, high-contrast keyboard focus ring everywhere — buttons, inputs, links — never
+   suppressed with `outline: none` alone (see docs/architecture/07-frontend-architecture.md). */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

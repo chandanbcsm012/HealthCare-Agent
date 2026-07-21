@@ -6,7 +6,8 @@ on:
       node-version:
         required: false
         type: string
-        default: "20"
+        # pnpm 11.x (pinned in package.json's packageManager field) requires Node >=22.13.
+        default: "22"
 
 jobs:
   ci:

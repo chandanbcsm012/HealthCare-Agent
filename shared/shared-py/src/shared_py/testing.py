@@ -67,4 +67,7 @@ def postgres_container() -> Generator[str, None, None]:
         ) from exc
 
     with PostgresContainer("pgvector/pgvector:pg16") as container:
-        yield container.get_connection_url().replace("postgresql://", "postgresql+asyncpg://")
+        # PostgresContainer defaults to a psycopg2 (sync) driver in the URL it returns; every
+        # service uses SQLAlchemy's async engine, so request the asyncpg driver explicitly rather
+        # than string-replacing a "postgresql://" prefix that was never actually there.
+        yield container.get_connection_url(driver="asyncpg")

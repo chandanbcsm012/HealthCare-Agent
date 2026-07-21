@@ -10,6 +10,15 @@ members = [
   "services/*",
 ]
 
+[tool.uv]
+# Every service declares its test dependencies (pytest, testcontainers, ...) under a
+# `[dependency-groups] test = [...]` group rather than `dev`, so a service's production image
+# build (`uv sync --frozen --package <service> --no-dev`) never pulls them in. `uv sync` only
+# installs `dev` by default, so `test` must be added here to make plain `uv sync`/`uv sync
+# --package <service>` work out of the box in local dev and CI without every invocation needing
+# `--group test` tacked on.
+default-groups = ["dev", "test"]
+
 [dependency-groups]
 dev = [
   "ruff>=0.8.0",
@@ -19,6 +28,10 @@ dev = [
   "pytest-cov>=6.0.0",
   "httpx>=0.27.0",
 ]
+# Empty at the root — each service defines its own `test` group contents (pytest,
+# testcontainers, ...). This entry only exists so `default-groups = ["dev", "test"]` below is
+# valid for the root project itself.
+test = []
 
 [tool.ruff]
 target-version = "py312"

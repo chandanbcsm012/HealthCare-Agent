@@ -3,3 +3,4 @@ packages:
   - "shared/shared-ts"
 allowBuilds:
   esbuild: true
+  sharp: true

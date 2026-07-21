@@ -5,7 +5,7 @@
   "description": "Agentic AI Doctor & Lab Appointment Platform — pnpm/turbo workspace root",
   "packageManager": "pnpm@11.15.1",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "scripts": {
     "build": "turbo run build",
