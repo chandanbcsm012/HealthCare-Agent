@@ -32,7 +32,13 @@ def create_app() -> FastAPI:
         json_output=settings.log_json,
     )
 
-    app = FastAPI(title="analytics-service", version="0.1.0")
+    import os
+
+    app = FastAPI(
+        title="analytics-service",
+        version="0.1.0",
+        root_path=os.getenv("ROOT_PATH", ""),
+    )
 
     install_correlation_id_middleware(app)
     setup_observability(app, settings)

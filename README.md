@@ -44,6 +44,11 @@ for how work is parallelized across independently-owned agents/teams.
 ## Quick start (local development)
 
 ```bash
+# 0. (optional) copy the root env example and adjust any host ports that clash with something
+#    already running on your machine — every variable already has a default, so this step can
+#    be skipped entirely on a clean machine
+cp .env.example .env
+
 # 1. Install Python deps for the whole workspace (uv workspace: one lockfile, per-service installs)
 make sync
 

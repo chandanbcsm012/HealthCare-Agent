@@ -33,11 +33,11 @@ x-service-env-defaults: &service-env-defaults
   KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
   AUTH_JWKS_URL: http://auth-service:8000/.well-known/jwks.json
-  LLM_PROVIDER: ollama
-  LLM_MODEL: "llama3.2:3b"
-  OLLAMA_BASE_URL: http://ollama:11434
-  EMBEDDING_PROVIDER: ollama
-  EMBEDDING_MODEL: nomic-embed-text
+  LLM_PROVIDER: "${LLM_PROVIDER:-ollama}"
+  LLM_MODEL: "${LLM_MODEL:-llama3.2:3b}"
+  OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-http://ollama:11434}"
+  EMBEDDING_PROVIDER: "${EMBEDDING_PROVIDER:-ollama}"
+  EMBEDDING_MODEL: "${EMBEDDING_MODEL:-nomic-embed-text}"
   CORS_ALLOW_ORIGINS: '["http://localhost:${FRONTEND_HOST_PORT:-13000}"]'
 
 services:
@@ -124,21 +124,6 @@ services:
     networks:
       - healthcare-net
 
-  ollama:
-    image: ollama/ollama:latest
-    volumes:
-      - ollama-data:/root/.ollama
-    ports:
-      - "${OLLAMA_HOST_PORT:-11435}:11434"
-    healthcheck:
-      test: ["CMD-SHELL", "ollama list || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
-    networks:
-      - healthcare-net
-
   traefik:
     image: traefik:v3.1
     command:
@@ -163,6 +148,7 @@ services:
       <<: *service-env-defaults
       SERVICE_NAME: auth-service
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/auth_db
+      ROOT_PATH: "/api/auth"
     labels:
       - traefik.enable=true
       - traefik.http.routers.auth-service.rule=PathPrefix(`/api/auth`)
@@ -178,6 +164,7 @@ services:
       <<: *service-env-defaults
       SERVICE_NAME: doctor-service
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/doctor_db
+      ROOT_PATH: "/api/doctor"
     labels:
       - traefik.enable=true
       - traefik.http.routers.doctor-service.rule=PathPrefix(`/api/doctor`)
@@ -193,6 +180,7 @@ services:
       <<: *service-env-defaults
       SERVICE_NAME: lab-service
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/lab_db
+      ROOT_PATH: "/api/lab"
     labels:
       - traefik.enable=true
       - traefik.http.routers.lab-service.rule=PathPrefix(`/api/lab`)
@@ -208,6 +196,7 @@ services:
       <<: *service-env-defaults
       SERVICE_NAME: appointment-service
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/appointment_db
+      ROOT_PATH: "/api/appointment"
     labels:
       - traefik.enable=true
       - traefik.http.routers.appointment-service.rule=PathPrefix(`/api/appointment`)
@@ -223,6 +212,7 @@ services:
       <<: *service-env-defaults
       SERVICE_NAME: payment-service
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/payment_db
+      ROOT_PATH: "/api/payment"
     labels:
       - traefik.enable=true
       - traefik.http.routers.payment-service.rule=PathPrefix(`/api/payment`)
@@ -238,6 +228,7 @@ services:
       <<: *service-env-defaults
       SERVICE_NAME: notification-service
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/notification_db
+      ROOT_PATH: "/api/notification"
     labels:
       - traefik.enable=true
       - traefik.http.routers.notification-service.rule=PathPrefix(`/api/notification`)
@@ -256,12 +247,11 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
-      ollama:
-        condition: service_healthy
     environment:
       <<: *service-env-defaults
       SERVICE_NAME: ai-conversation-service
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/ai_conversation_db
+      ROOT_PATH: "/api/ai-conversation"
     labels:
       - traefik.enable=true
       - traefik.http.routers.ai-conversation-service.rule=PathPrefix(`/api/ai-conversation`)
@@ -280,12 +270,11 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
-      ollama:
-        condition: service_healthy
     environment:
       <<: *service-env-defaults
       SERVICE_NAME: recommendation-service
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/recommendation_db
+      ROOT_PATH: "/api/recommendation"
     labels:
       - traefik.enable=true
       - traefik.http.routers.recommendation-service.rule=PathPrefix(`/api/recommendation`)
@@ -301,6 +290,7 @@ services:
       <<: *service-env-defaults
       SERVICE_NAME: admin-portal-service
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/admin_db
+      ROOT_PATH: "/api/admin"
     labels:
       - traefik.enable=true
       - traefik.http.routers.admin-portal-service.rule=PathPrefix(`/api/admin`)
@@ -316,6 +306,7 @@ services:
       <<: *service-env-defaults
       SERVICE_NAME: analytics-service
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/analytics_db
+      ROOT_PATH: "/api/analytics"
     labels:
       - traefik.enable=true
       - traefik.http.routers.analytics-service.rule=PathPrefix(`/api/analytics`)
@@ -348,4 +339,3 @@ networks:
 volumes:
   postgres-data:
   redpanda-data:
-  ollama-data:

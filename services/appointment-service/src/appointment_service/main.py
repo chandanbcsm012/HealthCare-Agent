@@ -39,7 +39,14 @@ def create_app() -> FastAPI:
         finally:
             await _app.state.engine.dispose()
 
-    app = FastAPI(title=settings.service_name, version="0.1.0", lifespan=lifespan)
+    import os
+
+    app = FastAPI(
+        title=settings.service_name,
+        version="0.1.0",
+        lifespan=lifespan,
+        root_path=os.getenv("ROOT_PATH", ""),
+    )
     app.state.engine = engine
     app.state.session_factory = session_factory
 

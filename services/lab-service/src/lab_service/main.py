@@ -46,7 +46,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         await engine.dispose()
 
-    app = FastAPI(title="lab-service", version=SERVICE_VERSION, lifespan=lifespan)
+    import os
+
+    app = FastAPI(
+        title="lab-service",
+        version=SERVICE_VERSION,
+        lifespan=lifespan,
+        root_path=os.getenv("ROOT_PATH", ""),
+    )
 
     install_correlation_id_middleware(app)
     setup_observability(app, settings)

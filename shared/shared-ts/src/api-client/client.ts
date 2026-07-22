@@ -45,7 +45,7 @@ export class ApiClient {
     this.options = {
       maxRetries: 2,
       retryBaseDelayMs: 250,
-      fetchImpl: globalThis.fetch,
+      fetchImpl: globalThis.fetch?.bind(globalThis),
       ...options,
     };
   }
